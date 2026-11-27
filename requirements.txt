@@ -1,0 +1,19 @@
+# Comunicación con el escáner ELM327 (OBD-II sobre puerto serie/Bluetooth)
+obd>=0.7.1,<1.0
+
+# Manejo de variables de entorno (.env)
+python-dotenv>=1.0,<2.0
+
+# Bluetooth Low Energy (para adaptadores ELM327 BLE que no usan puerto COM)
+bleak>=0.22,<1.0
+
+# Gráficas en tiempo real (python -m src.live_plots)
+matplotlib>=3.9,<4.0
+
+# Runtime del FMU (obd2_simulacion/build_fmu.py registra este intérprete
+# en resources/launch.toml; el backend grpc del FMU las necesita)
+grpcio>=1.60,<2.0
+protobuf>=4.0,<8.0
+
+# Prueba local del FMU (test_fmu.py / fmpy.dump)
+fmpy>=0.3,<1.0

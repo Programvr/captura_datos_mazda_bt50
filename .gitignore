@@ -1,0 +1,19 @@
+# Entorno virtual
+.venv/
+venv/
+
+# Variables de entorno (credenciales)
+.env
+
+# Caché de Python
+__pycache__/
+*.pyc
+*.pyo
+
+# IDE
+.idea/
+.vscode/
+
+# Logs locales
+logs/
+*.log
