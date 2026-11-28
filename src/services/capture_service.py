@@ -12,6 +12,7 @@ Cada ejecución genera un `session_id` (UUID) que se graba en todos los
 documentos: así el graficador puede dibujar "un viaje" filtrando por sesión.
 """
 
+import json
 import logging
 import time
 import uuid
@@ -58,6 +59,12 @@ class CaptureService:
         # confirmar: filtra los glitches de un ciclo antes de persistir.
         self._last_values: dict[str, float] = {}
         self._pending_dip: dict[str, float] = {}
+        # Canal de control del dashboard: JSON con la lista de PIDs a
+        # capturar; vive junto al archivo de datos y se relee en cada
+        # ciclo (solo si cambió el mtime).
+        self._control_file = (settings.local_data_file.parent
+                              / "pids_select.json")
+        self._control_mtime = -1.0
 
     # ------------------------------------------------------------------
     # Ciclo de vida
@@ -91,6 +98,7 @@ class CaptureService:
                     time.sleep(RECONNECT_DELAY)
                     continue
 
+            self._sync_wanted_pids()
             reading = self._build_reading(session_id)
 
             if reading.is_empty():
@@ -123,6 +131,30 @@ class CaptureService:
         """Intenta (re)conectar con el adaptador. True si lo logra."""
         self._scanner.close()
         return self._scanner.connect()
+
+    def _sync_wanted_pids(self) -> None:
+        """
+        Relee data/pids_select.json: el dashboard lo escribe para
+        cambiar los PIDs capturados sin reiniciar el proceso. Si el
+        archivo desaparece se vuelve al ciclo normal.
+        """
+        try:
+            mtime = self._control_file.stat().st_mtime
+        except OSError:
+            if self._control_mtime >= 0:
+                self._control_mtime = -1.0
+                self._scanner.set_wanted_pids(None)
+            return
+        if mtime == self._control_mtime:
+            return
+        self._control_mtime = mtime
+        try:
+            names = json.loads(self._control_file.read_text(
+                encoding="utf-8"))
+        except (OSError, ValueError):
+            return
+        if isinstance(names, list):
+            self._scanner.set_wanted_pids([str(n) for n in names])
 
     # ------------------------------------------------------------------
     # Construcción de una lectura

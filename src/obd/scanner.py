@@ -185,6 +185,10 @@ class OBDScanner:
         self._priority_pids = priority_pids
         self._only_pids = set(only_pids) if only_pids else None
         self._exclude_pids = set(exclude_pids) if exclude_pids else set()
+        # Selección dinámica (data/pids_select.json): cuando no es
+        # None, el ciclo consulta SOLO estos PIDs. La cambia el
+        # dashboard en caliente sin reiniciar la captura.
+        self._wanted: set[str] | None = None
         self._transport = transport
         self._connection = None   # obd.OBD | kline.KLineSession
         self._auto_proto_idx = 0  # posición en _AUTO_PROTO_CYCLE
@@ -511,6 +515,15 @@ class OBDScanner:
                 window += [c for c in cold
                            if c.name not in seen][:budget]
 
+        # Selección dinámica del dashboard (_wanted): reemplaza TODO
+        # el ciclo — caliente, rotativo y sondeo — por solo los PIDs
+        # elegidos. Incluye los que aún no respondieron: cada ciclo
+        # los reintenta hasta que la ECU los suelte.
+        if self._wanted is not None:
+            wanted = [c for c in self._supported_commands
+                      if c.name in self._wanted]
+            hot, window = wanted, []
+
         # Silencio sostenido (no 'NO DATA', sino timeout de puerto) indica
         # que la sesión diagnóstica murió: corta el ciclo para reconectar.
         # El tope de tiempo evita que un enlace zombie (timeouts de ~10s
@@ -545,6 +558,24 @@ class OBDScanner:
             results.append((command.name, magnitude, unit))
 
         return results
+
+    def set_wanted_pids(self, names: list[str] | None) -> None:
+        """
+        Restringe el ciclo a los PIDs listados (selección del
+        dashboard). None o lista vacía = volver al ciclo normal.
+
+        Args:
+            names: nombres de comandos OBD (p.ej. ['RPM', 'SPEED']).
+        """
+        if names:
+            new = {n.strip().upper() for n in names if n.strip()}
+            if new and new != self._wanted:
+                self._wanted = new
+                logger.info("Selección de PIDs activa (%d): %s",
+                            len(new), ", ".join(sorted(new)))
+        elif self._wanted is not None:
+            self._wanted = None
+            logger.info("Selección de PIDs quitada: ciclo completo.")
 
     def _resolve_portstr(self) -> str | None:
         """
