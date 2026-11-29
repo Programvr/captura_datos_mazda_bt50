@@ -522,7 +522,18 @@ class OBDScanner:
         if self._wanted is not None:
             wanted = [c for c in self._supported_commands
                       if c.name in self._wanted]
-            hot, window = wanted, []
+            if wanted:
+                hot, window = wanted, []
+            else:
+                # Ninguno de los seleccionados está soportado (excluido
+                # por OBD_ONLY/EXCLUDE_PIDS o la ECU no lo reporta): el
+                # ciclo NO puede quedar vacío — un ciclo sin consultas
+                # da lecturas vacías y el servicio reconecta en bucle,
+                # cerrando la sesión RFCOMM cada pocos segundos.
+                logger.warning(
+                    "PIDs seleccionados sin soporte en la ECU; "
+                    "se mantiene el ciclo normal. Selección: %s",
+                    ", ".join(sorted(self._wanted)))
 
         # Silencio sostenido (no 'NO DATA', sino timeout de puerto) indica
         # que la sesión diagnóstica murió: corta el ciclo para reconectar.
